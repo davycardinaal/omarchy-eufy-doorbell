@@ -44,6 +44,10 @@ omarchy-shell davycardinaal.eufy-doorbell ring
 
 A test ring shows the live view but no snapshot: eufy only sends the snapshot along with a real press.
 
+## Christmas Mode
+
+From 1 to 26 December the bell dresses up: it plays Jingle Bells instead of the ding-dong, snow falls behind it, a string of lights hangs along its top, and the bell in the bar becomes a Christmas tree. Switch it on or off under *Christmas Mode* in the panel. Your choice holds until the next 1 or 27 December, so next Christmas it comes back by itself. More, with pictures: [Christmas Mode](docs/christmas-mode.md).
+
 ## How it works
 
 ```
@@ -65,6 +69,7 @@ eufy cloud ──push──▶ backend/doorbell.mjs ──JSON line──▶ Ser
 | Email, country, eufy session token, push registration | `~/.local/share/omarchy-eufy-doorbell/` (mode 700) |
 | The eufy-sdk runtime | `~/.local/share/omarchy-eufy-doorbell/node_modules` |
 | Doorbell snapshots, the latest few | `$XDG_RUNTIME_DIR/omarchy-eufy-doorbell/` (gone at logout) |
+| Christmas Mode, when switched by hand | The plugin's bar entry in `~/.config/omarchy/shell.json` (`christmas`, `christmasUntil`) |
 
 ## Good to know
 

@@ -1,4 +1,6 @@
 import QtQuick
+import QtQuick.Effects
+import QtQuick.Particles
 import QtMultimedia
 import Quickshell
 import Quickshell.Wayland
@@ -37,6 +39,10 @@ Item {
   readonly property color dim: Qt.darker(foreground, 1.45)
   readonly property color accent: Commons.Color.accent
   readonly property color urgent: Commons.Color.urgent
+  readonly property bool christmas: service ? service.christmas : false
+  // Christmas turns the bell gold; the lights keep their colours in any theme.
+  readonly property color bellColor: christmas ? "#f2b632" : accent
+  readonly property var lightColors: ["#e53935", "#43a047", "#fbc02d", "#1e88e5"]
   readonly property string fontFamily: Style.font.family
   readonly property string liveUrl: opened && service ? service.liveUrl : ""
   readonly property string snapshotPath: service ? service.snapshotPath : ""
@@ -44,10 +50,9 @@ Item {
   readonly property string ringTime: service && service.ringAt > 0
     ? new Date(service.ringAt).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), "HH:mm") : ""
 
-  readonly property var phrases: [
-    strings.t("ring.phrase1"), strings.t("ring.phrase2"), strings.t("ring.phrase3"), strings.t("ring.phrase4"),
-    strings.t("ring.phrase5"), strings.t("ring.phrase6"), strings.t("ring.phrase7"), strings.t("ring.phrase8")
-  ]
+  readonly property var phrases: [1, 2, 3, 4, 5, 6, 7, 8].map(function(n) {
+    return strings.t((root.christmas ? "ring.christmasPhrase" : "ring.phrase") + n)
+  })
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -57,7 +62,10 @@ Item {
     root.phraseIndex = Math.floor(Math.random() * root.phrases.length)
     root.remaining = 1
     countdown.restart()
-    Qt.callLater(function() { keyCatcher.forceActiveFocus() })
+    Qt.callLater(function() {
+      keyCatcher.forceActiveFocus()
+      if (snow.running) flurry.burst(snowfall.emitRate * 10)
+    })
   }
 
   // Called by the shell on hide, and by finish() through it.
@@ -135,6 +143,44 @@ Item {
       color: Qt.rgba(Commons.Color.background.r, Commons.Color.background.g, Commons.Color.background.b, 0.82)
     }
 
+    // Christmas: snow over the screen, behind the card so the camera stays clear.
+    ParticleSystem {
+      id: snow
+      anchors.fill: parent
+      running: root.opened && root.christmas && root.animated
+      visible: running
+
+      ImageParticle {
+        source: "qrc:///particleresources/glowdot.png"
+        color: "white"
+      }
+
+      // Fills the screen at once on opening; snowfall keeps it coming from the top.
+      Emitter {
+        id: flurry
+        anchors.fill: parent
+        enabled: false
+        lifeSpan: snowfall.lifeSpan
+        size: snowfall.size
+        sizeVariation: snowfall.sizeVariation
+        velocity: AngleDirection { angle: 90; angleVariation: 10; magnitude: root.px(60); magnitudeVariation: root.px(25) }
+      }
+
+      Emitter {
+        id: snowfall
+        width: parent.width
+        height: 1
+        y: -root.px(20)
+        emitRate: Math.round(parent.width / root.px(80))
+        lifeSpan: Math.round(parent.height / root.px(35) * 1000)
+        size: root.px(14)
+        sizeVariation: root.px(8)
+        velocity: AngleDirection { angle: 90; angleVariation: 10; magnitude: root.px(60); magnitudeVariation: root.px(25) }
+      }
+
+      Wander { xVariance: root.px(60); pace: root.px(60) }
+    }
+
     MouseArea {
       anchors.fill: parent
       onClicked: root.finish(true)
@@ -150,6 +196,8 @@ Item {
       color: Commons.Color.menu.background
       borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(2)))
       padding: root.px(Style.spacing.panelPadding * 1.5)
+      // Room for the Christmas lights hanging from the top edge.
+      topPadding: padding + (root.christmas ? lights.height - root.px(6) : 0)
 
       opacity: window.contentRevealed ? 1 : 0
       scale: window.contentRevealed ? 1 : 0.96
@@ -203,7 +251,7 @@ Item {
             // Shakes a little with every strike of the bell.
             PlainText {
               width: parent.width
-              text: strings.t("ring.title")
+              text: strings.t(root.christmas ? "ring.christmasTitle" : "ring.title")
               color: root.foreground
               font.pixelSize: root.fpx(Style.font.displayLarge * 2)
               font.bold: true
@@ -317,6 +365,13 @@ Item {
         height: Math.max(2, root.px(3))
         color: root.accent
       }
+
+      Lights {
+        id: lights
+        visible: root.christmas
+        x: Style.cornerRadius
+        width: card.width - 2 * Style.cornerRadius
+      }
     }
   }
 
@@ -345,7 +400,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: Math.max(2, root.px(3))
-        border.color: root.accent
+        border.color: root.bellColor
         scale: 0.45 + progress * 0.75
         opacity: root.animated ? 0.55 * (1 - progress) : 0
       }
@@ -355,11 +410,85 @@ Item {
       readonly property real strike: root.strike
       anchors.centerIn: parent
       text: "󰂚"
-      color: root.accent
+      color: root.bellColor
       font.pixelSize: Math.round(stage.size * 0.62)
       transformOrigin: Item.Top
       rotation: root.animated ? 24 * Math.exp(-3.6 * strike) * Math.sin(2 * Math.PI * 4 * strike) : 0
       scale: root.animated ? 1 + 0.07 * Math.exp(-9 * strike) : 1
+    }
+  }
+
+  // Christmas: a string of lights hung from the top edge of the card, sagging
+  // between hooks, with a bulb at the bottom of each curve. Two sets of bulbs
+  // take turns glowing.
+  component Lights: Item {
+    id: lights
+    readonly property int count: Math.max(6, Math.round(width / root.px(64)))
+    readonly property real gap: width / count
+    readonly property real sag: root.px(8)
+    readonly property color wireColor: "#3d7a4a"
+    height: sag + root.px(30)
+
+    Canvas {
+      anchors.fill: parent
+      onWidthChanged: requestPaint()
+      onHeightChanged: requestPaint()
+      onPaint: {
+        var ctx = getContext("2d")
+        ctx.reset()
+        ctx.strokeStyle = lights.wireColor
+        ctx.lineWidth = Math.max(1.5, root.px(2))
+        ctx.beginPath()
+        ctx.moveTo(0, 0)
+        // A curve through control point 2 × sag bottoms out at exactly sag.
+        for (var i = 0; i < lights.count; i++)
+          ctx.quadraticCurveTo((i + 0.5) * lights.gap, lights.sag * 2, (i + 1) * lights.gap, 0)
+        ctx.stroke()
+      }
+    }
+
+    Repeater {
+      model: lights.count
+
+      Item {
+        id: bulb
+        required property int index
+        readonly property color tint: root.lightColors[index % root.lightColors.length]
+        readonly property real glow: root.animated ? 0.5 + 0.5 * Math.cos(2 * Math.PI * (root.ripplePhase + (index % 2) / 2)) : 1
+        width: root.px(15)
+        height: lights.height - lights.sag
+        x: (index + 0.5) * lights.gap - width / 2
+        y: lights.sag - root.px(1)
+
+        Rectangle {
+          id: socket
+          anchors.horizontalCenter: parent.horizontalCenter
+          width: Math.round(parent.width * 0.7)
+          height: root.px(6)
+          radius: root.px(1)
+          color: lights.wireColor
+        }
+
+        Rectangle {
+          anchors.top: socket.bottom
+          width: parent.width
+          height: parent.height - socket.height
+          radius: width / 2
+          color: bulb.tint
+          opacity: 0.55 + 0.45 * bulb.glow
+          layer.enabled: true
+          layer.effect: MultiEffect {
+            shadowEnabled: true
+            shadowColor: bulb.tint
+            shadowBlur: 1
+            shadowScale: 1.5
+            shadowOpacity: bulb.glow
+            shadowHorizontalOffset: 0
+            shadowVerticalOffset: 0
+            blurMax: 32
+          }
+        }
+      }
     }
   }
 
