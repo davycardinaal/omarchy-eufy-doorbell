@@ -21,12 +21,15 @@ Panel {
   readonly property string status: doorbell ? doorbell.status : "starting"
   readonly property bool listening: !!doorbell && doorbell.listening
   readonly property bool ringing: !!doorbell && doorbell.ringing
+  readonly property bool christmas: !!doorbell && doorbell.christmas
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
   readonly property color dim: Qt.darker(foreground, 1.55)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property string statusLabel: strings.t("status." + status, status)
-  readonly property string glyph: ringing ? "󰂞" : (listening || status === "starting" || status === "connecting" ? "󰂚" : "󰂛")
+  readonly property string glyph: ringing ? "󰂞"
+    : listening || status === "starting" || status === "connecting" ? (christmas ? "󰐅" : "󰂚")
+    : "󰂛"
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -448,6 +451,16 @@ Panel {
                   }
                 }
               }
+            }
+
+            Toggle {
+              width: parent.width
+              label: strings.t("christmas.label")
+              description: strings.t("christmas.body")
+              checked: root.christmas
+              foreground: root.foreground
+              fontFamily: root.fontFamily
+              onClicked: root.doorbell.setChristmas(!root.christmas)
             }
 
             PanelSeparator { foreground: root.foreground }

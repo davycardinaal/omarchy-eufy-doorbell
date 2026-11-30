@@ -45,6 +45,16 @@ Item {
   readonly property bool needsUser: ["no-node", "needs-install", "logged-out", "captcha", "2fa"].indexOf(status) !== -1
   readonly property bool needsAttention: needsUser || status === "error"
 
+  // Christmas Mode: Jingle Bells instead of the ding-dong, and snow and lights
+  // around the bell. It comes on by itself from 1 to 26 December. Switching it
+  // by hand holds until the next of those dates, so a December turned off
+  // still comes back on the next year. Kept in this plugin's bar entry in
+  // shell.json as `christmas` and `christmasUntil` (yyyy-MM-dd).
+  property string today: localDate()
+  readonly property var settings: barEntry(shell ? shell.barConfig : null)
+  readonly property bool christmasSeason: today.slice(5) >= "12-01" && today.slice(5) <= "12-26"
+  readonly property bool christmas: String(settings.christmasUntil || "") > today ? settings.christmas === true : christmasSeason
+
   // ------------------------------------------------------------ actions
 
   function login(email, password, country) {
@@ -85,6 +95,15 @@ Item {
     if (doorbell && root.listening) send({ cmd: "live", deviceSn: doorbell.sn })
   }
 
+  function setChristmas(on) {
+    var year = Number(root.today.slice(0, 4))
+    var entry = { id: root.pluginId }
+    for (var key in root.settings) if (key !== "id") entry[key] = root.settings[key]
+    entry.christmas = on === true
+    entry.christmasUntil = root.christmasSeason ? year + "-12-27" : (root.today.slice(5) > "12-26" ? year + 1 : year) + "-12-01"
+    if (root.shell) root.shell.updateEntryInline(root.pluginId, entry)
+  }
+
   // The overlay calls this when it closes. `seen` is false when nobody was
   // at the screen to dismiss it; that ring stays as a notification.
   function endRing(seen) {
@@ -104,9 +123,11 @@ Item {
     root.ringTest = test === true
     root.snapshotPath = ""
     root.liveUrl = ""
+    root.today = localDate()
     root.ringing = true
     if (root.shell) root.shell.summon(root.pluginId, "{}")
-    chime.play()
+    if (root.christmas) jingle.play()
+    else chime.play()
     if (!root.ringTest) updateDoorbell(sn, { lastRing: root.ringAt })
   }
 
@@ -118,6 +139,21 @@ Item {
       next.push(doorbell.sn === sn ? Object.assign({}, doorbell, changes) : doorbell)
     }
     root.doorbells = next
+  }
+
+  function localDate() {
+    return Qt.formatDate(new Date(), "yyyy-MM-dd")
+  }
+
+  // This plugin's entry in the bar layout, in whichever section it sits.
+  function barEntry(bar) {
+    var layout = bar && typeof bar.layout === "object" ? bar.layout : {}
+    for (var section in layout) {
+      var entries = Array.isArray(layout[section]) ? layout[section] : []
+      for (var i = 0; i < entries.length; i++)
+        if (entries[i] && entries[i].id === root.pluginId) return entries[i]
+    }
+    return {}
   }
 
   function doorbellFor(sn) {
@@ -254,6 +290,20 @@ Item {
     id: chime
     source: Qt.resolvedUrl("assets/ding-dong.wav")
     volume: 0.9
+  }
+
+  SoundEffect {
+    id: jingle
+    source: Qt.resolvedUrl("assets/jingle-bells.wav")
+    volume: 0.9
+  }
+
+  // Moves Christmas Mode along past midnight; a ring reads the date itself too.
+  Timer {
+    interval: 3600000
+    repeat: true
+    running: true
+    onTriggered: root.today = root.localDate()
   }
 
   Component.onCompleted: startBackend()
