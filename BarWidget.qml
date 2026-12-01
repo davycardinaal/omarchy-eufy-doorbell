@@ -42,6 +42,11 @@ Panel {
     onTriggered: root.doorbell = root.bar && root.bar.shell ? root.bar.shell.serviceFor(root.pluginId) : null
   }
 
+  // The bar hands this widget its entry from shell.json; the service keeps
+  // Christmas Mode there.
+  onDoorbellChanged: if (doorbell) doorbell.settings = settings
+  onSettingsChanged: if (doorbell) doorbell.settings = settings
+
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
