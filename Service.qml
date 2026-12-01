@@ -49,9 +49,11 @@ Item {
   // around the bell. It comes on by itself from 1 to 26 December. Switching it
   // by hand holds until the next of those dates, so a December turned off
   // still comes back on the next year. Kept in this plugin's bar entry in
-  // shell.json as `christmas` and `christmasUntil` (yyyy-MM-dd).
+  // shell.json as `christmas` and `christmasUntil` (yyyy-MM-dd). The bar
+  // widget hands that entry over: the bar keeps it current, while
+  // shell.barConfig reaches plugins one change late.
   property string today: localDate()
-  readonly property var settings: barEntry(shell ? shell.barConfig : null)
+  property var settings: ({})
   readonly property bool christmasSeason: today.slice(5) >= "12-01" && today.slice(5) <= "12-26"
   readonly property bool christmas: String(settings.christmasUntil || "") > today ? settings.christmas === true : christmasSeason
 
@@ -143,17 +145,6 @@ Item {
 
   function localDate() {
     return Qt.formatDate(new Date(), "yyyy-MM-dd")
-  }
-
-  // This plugin's entry in the bar layout, in whichever section it sits.
-  function barEntry(bar) {
-    var layout = bar && typeof bar.layout === "object" ? bar.layout : {}
-    for (var section in layout) {
-      var entries = Array.isArray(layout[section]) ? layout[section] : []
-      for (var i = 0; i < entries.length; i++)
-        if (entries[i] && entries[i].id === root.pluginId) return entries[i]
-    }
-    return {}
   }
 
   function doorbellFor(sn) {
